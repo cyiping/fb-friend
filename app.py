@@ -1,8 +1,13 @@
+import mimetypes
 import os
 import secrets
 from contextlib import asynccontextmanager
 from typing import Optional
 from urllib.parse import urlparse
+
+# Guard against broken Windows registry MIME mappings (e.g. .js -> text/plain) breaking nosniff
+mimetypes.add_type("application/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -70,6 +75,8 @@ async def security_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = CSP_HEADER
+    if path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 

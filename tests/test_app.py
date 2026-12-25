@@ -156,6 +156,14 @@ def test_api_security_headers_and_token_enforcement(client):
     assert res.headers["x-content-type-options"] == "nosniff"
     assert "script-src 'self'" in res.headers["content-security-policy"]
 
+    # Static JS/CSS must have executable MIME types compatible with X-Content-Type-Options: nosniff
+    r_js = client.get("/static/app.js")
+    assert r_js.status_code == 200
+    assert "javascript" in r_js.headers["content-type"].lower()
+    r_css = client.get("/static/styles.css")
+    assert r_css.status_code == 200
+    assert "text/css" in r_css.headers["content-type"].lower()
+
     # Missing token rejected (CSRF protection)
     r_no_tok = client.get("/api/analyses")
     assert r_no_tok.status_code == 403

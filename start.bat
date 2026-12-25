@@ -1,31 +1,38 @@
 @echo off
-chcp 65001 >nul
 cd /d "%~dp0"
 
-if not exist ".venv\Scripts\python.exe" (
-    echo [Bootstrap] 首次執行，正在準備獨立 Python 虛擬環境 ^(.venv^)...
-    where python >nul 2>nul
-    if errorlevel 1 (
-        echo [錯誤] 找不到 Python，請先安裝 Python 3.9 以上版本並勾選 Add to PATH。
-        pause
-        exit /b 1
-    )
-    python -m venv .venv
-    if errorlevel 1 (
-        echo [錯誤] 建立虛擬環境失敗。
-        pause
-        exit /b 1
-    )
-    echo [Bootstrap] 正在安裝相依套件 ^(requirements.txt^)...
-    ".venv\Scripts\pip.exe" install -r requirements.txt
-    if errorlevel 1 (
-        echo [錯誤] 套件安裝失敗，請檢查網路連線後重試。
-        pause
-        exit /b 1
-    )
-    echo [Bootstrap] 環境準備完成！
-    echo.
-)
+if exist ".venv\Scripts\python.exe" goto RUN
 
+echo [Bootstrap] First run detected. Creating virtual environment (.venv)...
+where python >nul 2>nul
+if errorlevel 1 goto NO_PYTHON
+
+python -m venv .venv
+if errorlevel 1 goto VENV_ERR
+
+echo [Bootstrap] Installing dependencies (requirements.txt)...
+".venv\Scripts\pip.exe" install -r requirements.txt
+if errorlevel 1 goto PIP_ERR
+
+echo [Bootstrap] Setup complete!
+echo.
+goto RUN
+
+:NO_PYTHON
+echo [Error] Python not found. Please install Python 3.10+ and check Add to PATH.
+pause
+exit /b 1
+
+:VENV_ERR
+echo [Error] Failed to create virtual environment.
+pause
+exit /b 1
+
+:PIP_ERR
+echo [Error] Failed to install dependencies.
+pause
+exit /b 1
+
+:RUN
 ".venv\Scripts\python.exe" run.py
 pause

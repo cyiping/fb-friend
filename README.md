@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="FB Friend Offline Analyzer Banner" width="100%" />
 </p>
 
-<h1 align="center">FB Friend Offline Analyzer v1.1</h1>
+<h1 align="center">FB Friend Offline Analyzer v1.1.1</h1>
 
 <p align="center">
   <strong>純本地離線 Facebook 好友互動與關聯權重分析工具</strong><br/>
@@ -12,7 +12,7 @@
 <div align="center">
 <table>
 <tr>
-<td><img src="https://img.shields.io/badge/Version-v1.1-c56343" /></td>
+<td><img src="https://img.shields.io/badge/Version-v1.1.1-c56343" /></td>
 <td><img src="https://img.shields.io/badge/Python-3.10%2B_(Rec.)-3776AB?logo=python&logoColor=white" /></td>
 <td><img src="https://img.shields.io/badge/FastAPI-Local_Web-009688?logo=fastapi&logoColor=white" /></td>
 <td><img src="https://img.shields.io/badge/SQLite-Local_DB-003B57?logo=sqlite&logoColor=white" /></td>
@@ -129,6 +129,29 @@ fb-friend/
 - **個人自用與個資合規**：本工具僅供個人私下檢視與研究使用，請勿將他人的分析名單、最後活躍時間等個資公開散布或用於商業用途。
 - **頭像載入與真離線模式**：預設會載入原始碼內嵌的 `https://*.fbcdn.net` 頭像（帶 `referrerpolicy="no-referrer"`）；若希望完全零外部連線，請點擊右上角切為 **「真 100% 離線（不載入頭像）」** 模式。
 - **Python 版本建議**：建議使用 **Python 3.11 / 3.12+**（Python 3.9 已於 2025-10 EOL，無法安裝最新修補版 `starlette >= 1.0.1`、`python-multipart >= 0.0.22` 與 `fastapi >= 0.129.0`）。升級 Python 後刪除 `.venv` 再重新執行 `start.bat` / `start.sh` 即可自動取得最新安全相依版本。
+
+---
+
+## 📜 Release History / 更新紀錄
+
+### v1.1.1 (2026-12-26)
+- **修復 Windows MIME 類型相容性**：於 `app.py` 明確註冊 `.js` (`application/javascript`) 與 `.css` (`text/css`)，解決部分 Windows 機碼將 `.js` 設為 `text/plain` 導致 `X-Content-Type-Options: nosniff` 阻擋腳本執行的問題，並補上 `pytest` 回歸測試。
+- **修復 `start.bat` 啟動穩定性**：改寫為標準 Windows CRLF + 純 ASCII `goto` 結構，徹底避免 `cmd.exe` 解析 UTF-8 LF 多行區塊時閃退。
+- **防瀏覽器舊快取**：靜態資源加上版本參數與 `Cache-Control: no-store`。
+- **UI 體驗強化**：新增緊貼左欄右下角的「回到最上面（`↑`）」浮動按鈕（支援三主題配色與五語系提示）。
+
+### v1.1 (2026-12-26)
+- **本機資安加固**：
+  - `profile_url`（僅允許 `https://*.facebook.com`）與 `avatar_url`（僅允許 `https://*.fbcdn.net`）前後端雙層白名單驗證，修復 Stored XSS 與外部圖片探測風險。
+  - 新增一次性隨機 `X-App-Token` + `Origin` 驗證阻擋 CSRF、`TrustedHostMiddleware` 阻擋 DNS Rebinding、嚴格 CSP（`script-src 'self'`）與 30 MB 上傳／貼上上限。
+  - 新增右上角 **「真 100% 離線（不載入頭像）」** 切換開關。
+- **解析器與資料庫升級**：`fb_parser.py` 改用 `json.JSONDecoder().raw_decode()` 取代非貪婪 Regex；SQLite 啟用 `WAL` 模式與 `busy_timeout`；趨勢查詢支援 `account_id` 多帳號隔離；移除硬編碼中文並將內部主題代碼改為 `earth`。
+- **工程與合規補齊**：新增 MIT `LICENSE`、`tests/test_app.py`（`pytest` 單元與資安測試）、安全／個資警語與 Python 3.10+ 升級建議。
+
+### v1.0 (2026-12-26)
+- **初版發佈（Phase 1）**：純離線解析 Facebook 首頁 HTML（支援 5MB+ 貼上與拖曳上傳），整合互動關聯分（特徵 `16173`）、朋友／非朋友判定、右側聯絡人順位、近期搜尋與最後活躍時間。
+- **三頁籤工作流**：原始碼分析（150 + 100 分頁、固定表頭點擊排序、右側固定輸入欄）、SQLite 歷史查詢紀錄、多次歷史趨勢分析（出現次數、平均／最佳／最新排名與變化幅度）。
+- **多語、多主題與一鍵部署**：內建 `TW / JP / KR / EN / FR` 五語系即時切換、大地色（預設）／科技藍／粉紅少女三套主題、`start.bat` / `start.sh` 首次自動 Bootstrap 與自動 Port Shift（`8787 → 8788...`）。
 
 ---
 

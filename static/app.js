@@ -856,6 +856,17 @@ $$(".theme-btn").forEach((btn) => {
   btn.addEventListener("click", () => applyTheme(btn.dataset.theme));
 });
 
+// ---------- BACK TO TOP BUTTON ----------
+const backToTopBtn = $("#btn-back-to-top");
+if (backToTopBtn) {
+  window.addEventListener("scroll", () => {
+    backToTopBtn.classList.toggle("visible", window.scrollY > 260);
+  }, { passive: true });
+  backToTopBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+
 // Init on page load
 (async function init() {
   let savedTheme = "earth";
