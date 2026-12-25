@@ -9,7 +9,18 @@
   貼上或上傳網頁原始碼・SQLite 歷史紀錄保存・多次查詢趨勢與排名變化追蹤
 </p>
 
-<p align="center"><img src="https://img.shields.io/badge/Version-v1.0-c56343" style="display:inline-block;margin:2px;" /> <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" style="display:inline-block;margin:2px;" /> <img src="https://img.shields.io/badge/FastAPI-Local_Web-009688?logo=fastapi&logoColor=white" style="display:inline-block;margin:2px;" /> <img src="https://img.shields.io/badge/SQLite-Local_DB-003B57?logo=sqlite&logoColor=white" style="display:inline-block;margin:2px;" /> <img src="https://img.shields.io/badge/i18n-TW_%7C_JP_%7C_KR_%7C_EN_%7C_FR-ec4899" style="display:inline-block;margin:2px;" /> <img src="https://img.shields.io/badge/Privacy-100%25_Offline-10B981" style="display:inline-block;margin:2px;" /></p>
+<div align="center">
+<table>
+<tr>
+<td><img src="https://img.shields.io/badge/Version-v1.0-c56343" /></td>
+<td><img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" /></td>
+<td><img src="https://img.shields.io/badge/FastAPI-Local_Web-009688?logo=fastapi&logoColor=white" /></td>
+<td><img src="https://img.shields.io/badge/SQLite-Local_DB-003B57?logo=sqlite&logoColor=white" /></td>
+<td><img src="https://img.shields.io/badge/i18n-TW_%7C_JP_%7C_KR_%7C_EN_%7C_FR-ec4899" /></td>
+<td><img src="https://img.shields.io/badge/Privacy-100%25_Offline-10B981" /></td>
+</tr>
+</table>
+</div>
 
 <p align="center">
   <a href="#-專案簡介">繁體中文</a> •
