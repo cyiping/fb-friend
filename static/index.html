@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-theme="claude">
+<html lang="zh-Hant" data-theme="earth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="app-token" content="__APP_TOKEN__" />
   <title>FB Friend Offline Analyzer — 本地離線好友互動分析</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
@@ -25,14 +26,14 @@
           <button class="lang-btn" data-lang="FR" type="button">FR</button>
         </div>
         <div class="theme-switcher" title="切換介面主題風格">
-          <button class="theme-btn active" data-theme="claude" data-i18n="theme_claude" type="button">大地色</button>
+          <button class="theme-btn active" data-theme="earth" data-i18n="theme_earth" type="button">大地色</button>
           <button class="theme-btn" data-theme="tech" data-i18n="theme_tech" type="button">科技藍</button>
           <button class="theme-btn" data-theme="pink" data-i18n="theme_pink" type="button">粉紅少女</button>
         </div>
-        <div class="offline-pill">
+        <button id="btn-strict-offline" class="offline-pill offline-toggle" type="button" title="切換是否載入外部 fbcdn.net 頭像">
           <span class="dot"></span>
-          <span data-i18n="offline_mode">純離線本機模式</span>
-        </div>
+          <span id="strict-offline-label" data-i18n="offline_mode">純離線本機模式</span>
+        </button>
       </div>
     </div>
   </header>
@@ -87,6 +88,7 @@
             <div id="analyze-loading" class="loading-bar hidden">
               <span class="spinner"></span> <span data-i18n="loading_text">正在離線解析原始碼並寫入本地 SQLite 資料庫...</span>
             </div>
+            <div class="security-tip" data-i18n="security_tip">🔒 安全提醒：解析完成後建議刪除本機原始碼檔並清空剪貼簿，分析結果僅供個人私下使用。</div>
           </div>
         </aside>
 

@@ -46,7 +46,7 @@
   --radius: 12px;
 }
 
-[data-theme="claude"] {
+[data-theme="earth"] {
   --bg: #eae6dc;
   --topbar-bg: rgba(234, 230, 220, 0.94);
   --surface: #f7f5ef;
@@ -256,6 +256,34 @@ body {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.offline-toggle {
+  cursor: pointer;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.offline-toggle:hover {
+  opacity: 0.88;
+}
+
+.offline-toggle.strict-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.offline-toggle.strict-on .dot {
+  background: #fff;
+}
+
+.security-tip {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
 }
 
 .offline-pill .dot {

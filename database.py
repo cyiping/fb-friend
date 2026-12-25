@@ -9,9 +9,11 @@ DB_PATH = os.path.join(DB_DIR, "fb_friend.db")
 
 def get_conn() -> sqlite3.Connection:
     os.makedirs(DB_DIR, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 5000;")
     return conn
 
 
@@ -55,11 +57,19 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_items_analysis_id ON analysis_items(analysis_id);
             CREATE INDEX IF NOT EXISTS idx_items_fb_id ON analysis_items(fb_id);
             CREATE INDEX IF NOT EXISTS idx_items_is_friend ON analysis_items(is_friend);
+            CREATE INDEX IF NOT EXISTS idx_analyses_account_id ON analyses(account_id);
             """
         )
         conn.commit()
     finally:
         conn.close()
+
+    # Restrict DB file permissions on POSIX systems
+    if os.name != "nt" and os.path.exists(DB_PATH):
+        try:
+            os.chmod(DB_PATH, 0o600)
+        except OSError:
+            pass
 
 
 def save_analysis(
@@ -138,9 +148,7 @@ def save_analysis(
 def list_analyses() -> List[Dict[str, Any]]:
     conn = get_conn()
     try:
-        rows = conn.execute(
-            "SELECT * FROM analyses ORDER BY id DESC"
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM analyses ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()
@@ -206,7 +214,7 @@ def get_analysis_items(
             "rank": f"rank {direction}",
             "friend_rank": f"CASE WHEN friend_rank IS NULL THEN 1 ELSE 0 END, friend_rank {direction}, rank ASC",
             "score": f"score_16173 {direction}, rank ASC",
-            "friends_first": f"is_friend DESC, score_16173 DESC, rank ASC",
+            "friends_first": f"is_friend DESC, score_16173 {direction}, rank ASC",
             "sidebar": f"CASE WHEN sidebar_rank IS NULL THEN 1 ELSE 0 END, sidebar_rank {direction}, rank ASC",
             "last_active": f"CASE WHEN last_active_ts IS NULL THEN 1 ELSE 0 END, last_active_ts {direction}, rank ASC",
             "name": f"name COLLATE NOCASE {direction}",
@@ -244,12 +252,24 @@ def get_history_trends(
     sort_by: str = "appearances",
     sort_dir: str = "desc",
     search: str = "",
+    account_id: Optional[str] = None,
     offset: int = 0,
     limit: int = 150,
 ) -> Dict[str, Any]:
     conn = get_conn()
     try:
-        total_analyses = conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0]
+        acc_where = ""
+        acc_params: List[Any] = []
+        if account_id:
+            acc_where = "WHERE a.account_id = ?"
+            acc_params.append(account_id)
+            total_analyses = conn.execute(
+                "SELECT COUNT(*) FROM analyses WHERE account_id = ?",
+                (account_id,),
+            ).fetchone()[0]
+        else:
+            total_analyses = conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0]
+
         if total_analyses == 0:
             return {
                 "total_analyses": 0,
@@ -259,9 +279,8 @@ def get_history_trends(
                 "items": [],
             }
 
-        # Pull all items ordered by analysis_id ASC so we can compute exact trends & rank deltas cleanly
         rows = conn.execute(
-            """
+            f"""
             SELECT
                 ai.analysis_id,
                 a.created_at,
@@ -280,8 +299,10 @@ def get_history_trends(
                 ai.is_recent_search
             FROM analysis_items ai
             JOIN analyses a ON a.id = ai.analysis_id
+            {acc_where}
             ORDER BY ai.analysis_id ASC
-            """
+            """,
+            acc_params,
         ).fetchall()
 
         by_fb_id: Dict[str, Dict[str, Any]] = {}
@@ -304,7 +325,6 @@ def get_history_trends(
                     "recent_search_hits": 0,
                 }
             rec = by_fb_id[fb_id]
-            # Always keep latest metadata
             rec["name"] = r["name"]
             if r["avatar_url"]:
                 rec["avatar_url"] = r["avatar_url"]
@@ -356,7 +376,6 @@ def get_history_trends(
             worst_rank = max(rec["ranks"])
             latest_rank = rec["ranks"][-1]
             prev_rank = rec["ranks"][-2] if appearances >= 2 else None
-            # Positive delta means rank improved (moved up, e.g. from 10 to 4 => +6)
             rank_delta = (prev_rank - latest_rank) if prev_rank is not None else None
 
             avg_friend_rank = (

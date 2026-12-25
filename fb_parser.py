@@ -1,6 +1,71 @@
 import json
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set
+from urllib.parse import urlparse
+
+SELF_SNIPPETS = {"你", "You", "自分", "나", "Vous"}
+ALLOWED_PROFILE_HOSTS = {"www.facebook.com", "facebook.com", "m.facebook.com", "web.facebook.com"}
+
+
+def sanitize_profile_url(raw_url: Optional[str], fb_id: str) -> str:
+    """Strictly allow only HTTPS Facebook profile URLs; fallback to safe numeric ID URL."""
+    safe_fallback = f"https://www.facebook.com/{fb_id}" if fb_id.isdigit() else "https://www.facebook.com/"
+    if not raw_url or not isinstance(raw_url, str):
+        return safe_fallback
+    url = raw_url.strip()
+    if url.startswith("//"):
+        url = "https:" + url
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return safe_fallback
+    if parsed.scheme != "https":
+        return safe_fallback
+    host = (parsed.hostname or "").lower()
+    if host not in ALLOWED_PROFILE_HOSTS:
+        return safe_fallback
+    return url
+
+
+def sanitize_avatar_url(raw_url: Optional[str]) -> Optional[str]:
+    """Strictly allow only HTTPS URLs hosted on fbcdn.net (blocks tracking pixels & local SSRF)."""
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    url = raw_url.strip()
+    if url.startswith("//"):
+        url = "https:" + url
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return None
+    if parsed.scheme != "https":
+        return None
+    host = (parsed.hostname or "").lower()
+    if host == "fbcdn.net" or host.endswith(".fbcdn.net"):
+        return url
+    return None
+
+
+def _extract_json_after_pattern(text: str, pattern: str) -> Optional[Any]:
+    """
+    Use json.JSONDecoder().raw_decode() starting right after a regex marker.
+    Unlike non-greedy regex (.*?), raw_decode handles arbitrary nested braces/brackets
+    and strings containing ']}' without premature truncation or catastrophic backtracking.
+    """
+    decoder = json.JSONDecoder()
+    for match in re.finditer(pattern, text):
+        start_idx = match.end()
+        # Skip leading whitespace if any
+        while start_idx < len(text) and text[start_idx] in " \t\r\n":
+            start_idx += 1
+        if start_idx >= len(text):
+            continue
+        try:
+            obj, _ = decoder.raw_decode(text, start_idx)
+            return obj
+        except json.JSONDecodeError:
+            continue
+    return None
 
 
 def _find_nested_key(obj: Any, target_key: str) -> List[Any]:
@@ -24,19 +89,15 @@ def _find_nested_key(obj: Any, target_key: str) -> List[Any]:
 def parse_facebook_source(html_text: str) -> Dict[str, Any]:
     """
     完全離線解析 Facebook 首頁 HTML 原始碼，不連網、不使用任何登入 session。
-    整合訊號：
-      1. bootstrap_keywords (搜尋框預載名單 + features["16173"] 分數 + direct_nav_result 朋友判定)
-      2. messenger_inbox_tray_contacts (右側聯絡人互動排序 + 頭像 + 在線狀態)
-      3. AvailableListInitialData (activeList + lastActiveTimes)
-      4. recent_searches (近期搜尋紀錄)
+    使用 json.JSONDecoder.raw_decode() 精準解析巢狀 JSON，並對所有 URL 執行嚴格白名單驗證。
     """
     if not html_text or len(html_text.strip()) < 200:
-        raise ValueError("輸入內容過短，請貼上完整的 Facebook 首頁網頁原始碼。")
+        raise ValueError("INPUT_TOO_SHORT")
 
     if 'name="email" id="email"' in html_text and "bootstrap_keywords" not in html_text:
-        raise ValueError("偵測到未登入的 Facebook 登入頁面原始碼，請先在瀏覽器登入 Facebook 首頁後再複製原始碼。")
+        raise ValueError("NOT_LOGGED_IN_PAGE")
 
-    # 1. Detect logged-in viewer ID (from __eqmc or CurrentUserInitialData)
+    # 1. Detect logged-in viewer ID
     viewer_id: Optional[str] = None
     m_user = re.search(r"__user=(\d+)", html_text)
     if m_user:
@@ -46,20 +107,19 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
         if m_uid and m_uid.group(1) != "0":
             viewer_id = m_uid.group(1)
 
-    # 2. Extract AvailableListInitialData (activeList & lastActiveTimes)
+    # 2. Extract AvailableListInitialData via raw_decode
     active_ids: Set[str] = set()
     last_active_map: Dict[str, int] = {}
-    m_avail = re.search(r'\["AvailableListInitialData",\s*\[\],\s*(\{.*?\})(?:,\s*\d+)?\]', html_text)
-    if m_avail:
-        try:
-            avail_data = json.loads(m_avail.group(1))
-            for uid in avail_data.get("activeList", []):
-                active_ids.add(str(uid))
-            for uid, ts in (avail_data.get("lastActiveTimes") or {}).items():
-                if isinstance(ts, (int, float)):
-                    last_active_map[str(uid)] = int(ts)
-        except Exception:
-            pass
+    avail_data = _extract_json_after_pattern(
+        html_text,
+        r'\["AvailableListInitialData"\s*,\s*\[\]\s*,\s*(?=\{)',
+    )
+    if isinstance(avail_data, dict):
+        for uid in avail_data.get("activeList") or []:
+            active_ids.add(str(uid))
+        for uid, ts in (avail_data.get("lastActiveTimes") or {}).items():
+            if isinstance(ts, (int, float)):
+                last_active_map[str(uid)] = int(ts)
 
     # 3. Extract messenger_inbox_tray_contacts & recent_searches from JSON script tags
     sidebar_map: Dict[str, Dict[str, Any]] = {}
@@ -85,14 +145,14 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
                             continue
                         contact = entry.get("contact") or {}
                         uid = str(contact.get("id") or "")
-                        if not uid:
+                        if not uid or not uid.isdigit():
                             continue
                         rd = entry.get("ranking_data") or {}
                         pic = contact.get("profile_picture") or {}
                         sidebar_map[uid] = {
                             "sidebar_rank": rank_idx,
                             "name": contact.get("name"),
-                            "avatar_url": pic.get("uri"),
+                            "avatar_url": sanitize_avatar_url(pic.get("uri")),
                             "availability_status": rd.get("availability_status"),
                             "last_active_ts": rd.get("last_active_timestamp_sec"),
                         }
@@ -113,23 +173,18 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
                                 if cid and str(cid).isdigit():
                                     recent_search_ids.add(str(cid))
 
-    # 4. Extract bootstrap_keywords
-    m_bk = re.search(r'"?bootstrap_keywords"?\s*:\s*\{"edges"\s*:\s*(\[.+?\])\}', html_text)
-    if not m_bk and not sidebar_map:
-        raise ValueError(
-            "找不到可解析的 Facebook 聯絡人或搜尋預載資料（bootstrap_keywords / messenger_inbox_tray_contacts）。"
-            "請確認是從電腦版 https://www.facebook.com 首頁檢視原始碼（Ctrl+U）並完整複製。"
-        )
+    # 4. Extract bootstrap_keywords.edges via raw_decode
+    edges = _extract_json_after_pattern(
+        html_text,
+        r'"?bootstrap_keywords"?\s*:\s*\{\s*"edges"\s*:\s*(?=\[)',
+    )
+    if not isinstance(edges, list) and not sidebar_map:
+        raise ValueError("NO_PARSEABLE_DATA")
 
     account_name: Optional[str] = None
     items_by_id: Dict[str, Dict[str, Any]] = {}
 
-    if m_bk:
-        try:
-            edges = json.loads(m_bk.group(1))
-        except Exception as e:
-            raise ValueError(f"bootstrap_keywords JSON 解析失敗：{e}")
-
+    if isinstance(edges, list):
         for edge in edges:
             node = edge.get("node") if isinstance(edge, dict) else None
             if not isinstance(node, dict):
@@ -155,21 +210,20 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
             if isinstance(dn, dict) and dn.get("entity_type") == "user":
                 fb_id = str(dn.get("ent_id") or "")
                 name = dn.get("title")
-                avatar_url = dn.get("img_url")
-                profile_url = dn.get("link_url") or (f"https://www.facebook.com/{fb_id}" if fb_id else None)
+                avatar_url = sanitize_avatar_url(dn.get("img_url"))
+                profile_url = sanitize_profile_url(dn.get("link_url"), fb_id)
                 snippet = dn.get("snippet")
-                # Check if this entry is the logged-in user themselves
-                if snippet == "你" or (viewer_id and fb_id == viewer_id):
+                if (snippet in SELF_SNIPPETS) or (viewer_id and fb_id == viewer_id):
                     account_name = name
                     if not viewer_id and fb_id:
                         viewer_id = fb_id
                     continue
-                is_friend = (dn.get("type") == "FRIEND")
+                is_friend = dn.get("type") == "FRIEND"
             elif isinstance(hc, dict) and hc.get("source_as_enum") == "TYPEAHEAD_USER_MARKER":
                 fb_id = str(hc.get("hcm_id") or "")
                 name = hc.get("text")
-                avatar_url = hc.get("picture_url")
-                profile_url = f"https://www.facebook.com/{fb_id}" if fb_id else None
+                avatar_url = sanitize_avatar_url(hc.get("picture_url"))
+                profile_url = sanitize_profile_url(None, fb_id)
                 snippet = hc.get("snippet")
                 if viewer_id and fb_id == viewer_id:
                     account_name = name
@@ -178,7 +232,7 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
             else:
                 continue
 
-            if not fb_id or not name:
+            if not fb_id or not fb_id.isdigit() or not name:
                 continue
 
             features = info.get("features") or {}
@@ -196,12 +250,10 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
                     last_active_ts = sb["last_active_ts"]
                 if not avatar_url and sb.get("avatar_url"):
                     avatar_url = sb["avatar_url"]
-                # Right-sidebar contacts are friends
                 is_friend = True
             elif fb_id in active_ids:
                 avail_status = "ACTIVE"
 
-            # Keep higher score if duplicated
             if fb_id in items_by_id:
                 if score_16173 <= items_by_id[fb_id]["score_16173"]:
                     continue
@@ -229,9 +281,9 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
                 "fb_id": fb_id,
                 "name": sb["name"],
                 "avatar_url": sb.get("avatar_url"),
-                "profile_url": f"https://www.facebook.com/{fb_id}",
+                "profile_url": sanitize_profile_url(None, fb_id),
                 "is_friend": True,
-                "snippet": "朋友（右側聯絡人）",
+                "snippet": None,
                 "score_16173": 0.0,
                 "sidebar_rank": sb["sidebar_rank"],
                 "availability_status": sb.get("availability_status"),
@@ -241,7 +293,6 @@ def parse_facebook_source(html_text: str) -> Dict[str, Any]:
 
     items = list(items_by_id.values())
 
-    # Sort primarily by score_16173 DESC, then sidebar_rank ASC, then last_active_ts DESC
     items.sort(
         key=lambda x: (
             -(x["score_16173"] or 0.0),

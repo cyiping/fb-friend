@@ -1,9 +1,18 @@
 const INITIAL_LIMIT = 150;
 const STEP_LIMIT = 100;
+const GENERIC_FRIEND_SNIPPETS = new Set(["朋友", "Friend", "友達", "친구", "Ami", "Amie"]);
+const ALLOWED_PROFILE_HOSTS = new Set(["www.facebook.com", "facebook.com", "m.facebook.com", "web.facebook.com"]);
+
+const APP_TOKEN = (() => {
+  const meta = document.querySelector('meta[name="app-token"]');
+  return meta ? meta.getAttribute("content") || "" : "";
+})();
 
 const state = {
   lang: "TW",
+  strictOffline: false,
   pastedHtml: "",
+  isPreviewTruncated: false,
   analyze: {
     analysisId: null,
     analysis: null,
@@ -50,13 +59,55 @@ function t(key, vars = {}) {
   return str;
 }
 
+function translateApiError(detail, fallbackKey) {
+  if (detail && window.I18N && window.I18N.TW[`err_${detail}`]) {
+    return t(`err_${detail}`);
+  }
+  return detail || t(fallbackKey);
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set("X-App-Token", APP_TOKEN);
+  return fetch(url, { ...options, headers });
+}
+
 function esc(str) {
   if (str === null || str === undefined) return "";
   return String(str)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeProfileUrl(rawUrl, fbId) {
+  const fallback = /^\d+$/.test(String(fbId || ""))
+    ? `https://www.facebook.com/${fbId}`
+    : "https://www.facebook.com/";
+  if (!rawUrl || typeof rawUrl !== "string") return fallback;
+  try {
+    const normalized = rawUrl.startsWith("//") ? `https:${rawUrl}` : rawUrl;
+    const u = new URL(normalized);
+    if (u.protocol === "https:" && ALLOWED_PROFILE_HOSTS.has(u.hostname.toLowerCase())) {
+      return u.href;
+    }
+  } catch (_) {}
+  return fallback;
+}
+
+function safeAvatarUrl(rawUrl) {
+  if (state.strictOffline || !rawUrl || typeof rawUrl !== "string") return null;
+  try {
+    const normalized = rawUrl.startsWith("//") ? `https:${rawUrl}` : rawUrl;
+    const u = new URL(normalized);
+    const host = u.hostname.toLowerCase();
+    if (u.protocol === "https:" && (host === "fbcdn.net" || host.endsWith(".fbcdn.net"))) {
+      return u.href;
+    }
+  } catch (_) {}
+  return null;
 }
 
 function fmtTs(ts) {
@@ -74,11 +125,11 @@ function fmtScore(score) {
 function renderAvatar(name, url, isActive) {
   const initial = (name || "?").trim().charAt(0).toUpperCase();
   const onlineDot = isActive ? `<span class="online-dot" title="${esc(t("online_tooltip"))}"></span>` : "";
-  if (url) {
+  const validUrl = safeAvatarUrl(url);
+  if (validUrl) {
     return `
       <div class="avatar-wrap">
-        <img class="avatar-img" src="${esc(url)}" alt="${esc(name)}" referrerpolicy="no-referrer" loading="lazy"
-          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+        <img class="avatar-img" src="${esc(validUrl)}" alt="${esc(name)}" referrerpolicy="no-referrer" loading="lazy" />
         <div class="avatar-fallback" style="display:none;">${esc(initial)}</div>
         ${onlineDot}
       </div>
@@ -90,6 +141,15 @@ function renderAvatar(name, url, isActive) {
       ${onlineDot}
     </div>
   `;
+}
+
+function bindAvatarFallbacks(container) {
+  container.querySelectorAll("img.avatar-img").forEach((img) => {
+    img.addEventListener("error", () => {
+      img.style.display = "none";
+      if (img.nextElementSibling) img.nextElementSibling.style.display = "flex";
+    });
+  });
 }
 
 function renderStats(containerEl, analysis) {
@@ -133,14 +193,14 @@ function renderItemRow(item) {
   if (isActive) {
     signals.push(`<span class="badge badge-active">${esc(t("badge_active"))}</span>`);
   }
-  if (item.snippet && item.snippet !== "朋友") {
+  if (item.snippet && !GENERIC_FRIEND_SNIPPETS.has(item.snippet)) {
     signals.push(`<span class="snippet-text">${esc(item.snippet)}</span>`);
   }
 
   const rankCellHtml = item.friend_rank
     ? `<div class="rank-num">${esc(t("rank_friend", { n: item.friend_rank }))}</div><div class="rank-sub">${esc(t("rank_total", { n: item.rank }))}</div>`
     : `<div class="rank-num">#${item.rank}</div>`;
-  const profileUrl = item.profile_url || `https://www.facebook.com/${item.fb_id}`;
+  const profileUrl = safeProfileUrl(item.profile_url, item.fb_id);
 
   return `
     <tr>
@@ -211,6 +271,7 @@ function renderAnalysisTable(target) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:28px;" class="muted">${esc(t("no_matching_data"))}</td></tr>`;
   } else {
     tbody.innerHTML = s.items.map(renderItemRow).join("");
+    bindAvatarFallbacks(tbody);
   }
 
   countInfo.textContent = t("showing_count", { shown: s.items.length, total: s.total });
@@ -241,7 +302,7 @@ async function fetchAnalysisPage(target, append = false) {
     limit: String(limit),
   });
 
-  const res = await fetch(`/api/analyses/${analysisId}?${params}`);
+  const res = await apiFetch(`/api/analyses/${analysisId}?${params}`);
   if (!res.ok) return;
   const data = await res.json();
 
@@ -290,10 +351,12 @@ textarea.addEventListener("paste", (e) => {
   if (text && text.length > 5000) {
     e.preventDefault();
     state.pastedHtml = text;
+    state.isPreviewTruncated = true;
     const mb = (text.length / 1024 / 1024).toFixed(2);
     textarea.value = text.slice(0, 1500) + `\n\n` + t("paste_preview_note", { mb });
     updatePasteStatusText();
   } else {
+    state.isPreviewTruncated = false;
     setTimeout(() => {
       state.pastedHtml = textarea.value;
       updatePasteStatusText();
@@ -302,14 +365,21 @@ textarea.addEventListener("paste", (e) => {
 });
 
 textarea.addEventListener("input", () => {
-  if (!textarea.value.includes("<!-- ")) {
-    state.pastedHtml = textarea.value;
-    updatePasteStatusText();
+  if (state.isPreviewTruncated) {
+    if (!textarea.value.trim()) {
+      state.isPreviewTruncated = false;
+      state.pastedHtml = "";
+      updatePasteStatusText();
+    }
+    return;
   }
+  state.pastedHtml = textarea.value;
+  updatePasteStatusText();
 });
 
 $("#btn-clear-paste").addEventListener("click", () => {
   state.pastedHtml = "";
+  state.isPreviewTruncated = false;
   textarea.value = "";
   updatePasteStatusText();
   showError("");
@@ -324,7 +394,7 @@ $("#btn-analyze-paste").addEventListener("click", async () => {
   showError("");
   setLoading(true);
   try {
-    const res = await fetch("/api/analyze/paste", {
+    const res = await apiFetch("/api/analyze/paste", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -333,7 +403,7 @@ $("#btn-analyze-paste").addEventListener("click", async () => {
       }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || t("err_parse_failed"));
+    if (!res.ok) throw new Error(translateApiError(data.detail, "err_parse_failed"));
     state.analyze.analysisId = data.analysis.id;
     await fetchAnalysisPage("analyze", false);
     await loadHistoryList();
@@ -354,12 +424,12 @@ async function handleFileUpload(file) {
     const label = $("#analysis-label").value.trim();
     if (label) fd.append("label", label);
 
-    const res = await fetch("/api/analyze/upload", {
+    const res = await apiFetch("/api/analyze/upload", {
       method: "POST",
       body: fd,
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || t("err_upload_failed"));
+    if (!res.ok) throw new Error(translateApiError(data.detail, "err_upload_failed"));
     state.analyze.analysisId = data.analysis.id;
     await fetchAnalysisPage("analyze", false);
     await loadHistoryList();
@@ -444,11 +514,15 @@ function renderHistoryList() {
       const id = Number(btn.dataset.id);
       const next = prompt(t("prompt_rename"), btn.dataset.label);
       if (!next || !next.trim()) return;
-      await fetch(`/api/analyses/${id}`, {
+      const res = await apiFetch(`/api/analyses/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ label: next.trim() }),
       });
+      if (!res.ok) {
+        alert(t("err_action_failed"));
+        return;
+      }
       await loadHistoryList();
       if (state.history.selectedId === id) {
         await fetchAnalysisPage("history", false);
@@ -460,7 +534,11 @@ function renderHistoryList() {
     btn.addEventListener("click", async () => {
       const id = Number(btn.dataset.id);
       if (!confirm(t("confirm_delete", { id }))) return;
-      await fetch(`/api/analyses/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/analyses/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        alert(t("err_action_failed"));
+        return;
+      }
       if (state.history.selectedId === id) {
         state.history.selectedId = null;
         state.history.analysis = null;
@@ -472,7 +550,7 @@ function renderHistoryList() {
 }
 
 async function loadHistoryList() {
-  const res = await fetch("/api/analyses");
+  const res = await apiFetch("/api/analyses");
   if (!res.ok) return;
   const data = await res.json();
   state.history.list = data.analyses || [];
@@ -521,7 +599,7 @@ function renderTrendsTable() {
           else deltaHtml = `<span class="delta-flat">${esc(t("delta_flat"))}</span>`;
         }
 
-        const profileUrl = item.profile_url || `https://www.facebook.com/${item.fb_id}`;
+        const profileUrl = safeProfileUrl(item.profile_url, item.fb_id);
         const traceChips = item.history
           .map(
             (h) => `
@@ -573,6 +651,7 @@ function renderTrendsTable() {
       })
       .join("");
 
+    bindAvatarFallbacks(tbody);
     tbody.querySelectorAll(".btn-trace").forEach((btn) => {
       btn.addEventListener("click", () => {
         const row = $(`#trace-${CSS.escape(btn.dataset.fbid)}`);
@@ -606,7 +685,7 @@ async function fetchTrendsPage(append = false) {
     limit: String(limit),
   });
 
-  const res = await fetch(`/api/trends?${params}`);
+  const res = await apiFetch(`/api/trends?${params}`);
   if (!res.ok) return;
   const data = await res.json();
 
@@ -702,6 +781,23 @@ $("#trends-sort").addEventListener("change", (e) => {
 });
 $("#trends-load-more").addEventListener("click", () => fetchTrendsPage(true));
 
+// ---------- STRICT OFFLINE AVATAR TOGGLE ----------
+function applyStrictOffline(enabled) {
+  state.strictOffline = !!enabled;
+  const btn = $("#btn-strict-offline");
+  const label = $("#strict-offline-label");
+  if (btn) btn.classList.toggle("strict-on", state.strictOffline);
+  if (label) label.textContent = t(state.strictOffline ? "strict_offline_mode" : "offline_mode");
+  try {
+    localStorage.setItem("fb_analyzer_strict_offline", state.strictOffline ? "1" : "0");
+  } catch (_) {}
+  if (state.analyze.analysis) renderAnalysisTable("analyze");
+  if (state.history.analysis) renderAnalysisTable("history");
+  if (state.trends.totalAnalyses > 0 || state.trends.items.length > 0) renderTrendsTable();
+}
+
+$("#btn-strict-offline").addEventListener("click", () => applyStrictOffline(!state.strictOffline));
+
 // ---------- LANGUAGE SWITCHER (TW / JP / KR / EN / FR) ----------
 const HTML_LANG_MAP = { TW: "zh-Hant", JP: "ja", KR: "ko", EN: "en", FR: "fr" };
 
@@ -725,6 +821,9 @@ function applyLang(lang) {
     el.title = t(el.dataset.i18nTitle);
   });
 
+  const strictLabel = $("#strict-offline-label");
+  if (strictLabel) strictLabel.textContent = t(state.strictOffline ? "strict_offline_mode" : "offline_mode");
+
   updatePasteStatusText();
   if (state.analyze.analysis) renderAnalysisTable("analyze");
   renderHistoryList();
@@ -740,9 +839,10 @@ $$(".lang-btn").forEach((btn) => {
   btn.addEventListener("click", () => applyLang(btn.dataset.lang));
 });
 
-// ---------- THEME SWITCHER (claude / tech / pink) ----------
+// ---------- THEME SWITCHER (earth / tech / pink) ----------
 function applyTheme(theme) {
-  const valid = ["claude", "tech", "pink"].includes(theme) ? theme : "claude";
+  const normalized = theme === "claude" ? "earth" : theme;
+  const valid = ["earth", "tech", "pink"].includes(normalized) ? normalized : "earth";
   document.documentElement.dataset.theme = valid;
   $$(".theme-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.theme === valid);
@@ -758,14 +858,18 @@ $$(".theme-btn").forEach((btn) => {
 
 // Init on page load
 (async function init() {
-  let savedTheme = "claude";
+  let savedTheme = "earth";
   let savedLang = "TW";
+  let savedStrict = false;
   try {
-    savedTheme = localStorage.getItem("fb_analyzer_theme") || "claude";
+    savedTheme = localStorage.getItem("fb_analyzer_theme") || "earth";
     savedLang = localStorage.getItem("fb_analyzer_lang") || "TW";
+    savedStrict = localStorage.getItem("fb_analyzer_strict_offline") === "1";
   } catch (_) {}
   applyTheme(savedTheme);
+  state.strictOffline = savedStrict;
   applyLang(savedLang);
+  applyStrictOffline(savedStrict);
 
   await loadHistoryList();
   if (state.history.list.length > 0) {

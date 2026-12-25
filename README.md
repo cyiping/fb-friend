@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="FB Friend Offline Analyzer Banner" width="100%" />
 </p>
 
-<h1 align="center">FB Friend Offline Analyzer v1.0</h1>
+<h1 align="center">FB Friend Offline Analyzer v1.1</h1>
 
 <p align="center">
   <strong>純本地離線 Facebook 好友互動與關聯權重分析工具</strong><br/>
@@ -12,12 +12,12 @@
 <div align="center">
 <table>
 <tr>
-<td><img src="https://img.shields.io/badge/Version-v1.0-c56343" /></td>
-<td><img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" /></td>
+<td><img src="https://img.shields.io/badge/Version-v1.1-c56343" /></td>
+<td><img src="https://img.shields.io/badge/Python-3.10%2B_(Rec.)-3776AB?logo=python&logoColor=white" /></td>
 <td><img src="https://img.shields.io/badge/FastAPI-Local_Web-009688?logo=fastapi&logoColor=white" /></td>
 <td><img src="https://img.shields.io/badge/SQLite-Local_DB-003B57?logo=sqlite&logoColor=white" /></td>
 <td><img src="https://img.shields.io/badge/i18n-TW_%7C_JP_%7C_KR_%7C_EN_%7C_FR-ec4899" /></td>
-<td><img src="https://img.shields.io/badge/Privacy-100%25_Offline-10B981" /></td>
+<td><img src="https://img.shields.io/badge/License-MIT-10B981" /></td>
 </tr>
 </table>
 </div>
@@ -61,9 +61,11 @@
 ### 3. 多次歷史趨勢分析（頁籤 3）
 - 跨多次歷史紀錄自動彙整每位對象的 **出現次數／出現率（%）**、**平均／最佳／最差／最新排名**、**排名變化幅度（▲／▼）**、**平均與最新互動關聯分**，並可展開歷次排名軌跡。
 
-### 4. 多語系與多主題介面
+### 4. 多語系、多主題與安全加固（v1.1）
 - **5 語系即時切換**：右上角提供 **`TW` / `JP` / `KR` / `EN` / `FR`** 一鍵切換，免重整頁面即刻套用全介面並自動記憶偏好。
 - **3 種介面主題**：提供 **大地色（預設）**、**科技藍**、**粉紅少女** 三套主題自由切換。
+- **真 100% 離線開關**：右上角可一鍵關閉外部頭像載入（全部改用純文字縮寫頭像，零任何外部 CDN 連線）。
+- **本機資安防護**：內建 URL 協定／網域白名單防 Stored XSS、一次性隨機 `X-App-Token` + `Origin` 驗證阻擋 CSRF、`TrustedHostMiddleware` 阻擋 DNS Rebinding、嚴格 CSP 與 30 MB 上傳上限、`json.JSONDecoder().raw_decode()` 穩定解析器與 SQLite WAL 模式。
 
 ---
 
@@ -97,13 +99,16 @@ chmod +x start.sh
 
 ```text
 fb-friend/
-├── app.py              # FastAPI 後端 API 與靜態資源服務
-├── fb_parser.py        # 離線 Facebook HTML 原始碼解析引擎
-├── database.py         # SQLite 資料庫結構、分頁查詢與趨勢彙整
+├── LICENSE             # MIT 開源授權條款
+├── app.py              # FastAPI 後端 API、安全中介層與靜態資源服務
+├── fb_parser.py        # 離線 Facebook HTML 解析引擎（raw_decode + URL 白名單）
+├── database.py         # SQLite（WAL）資料庫結構、分頁查詢與多帳號趨勢彙整
 ├── run.py              # 啟動器（自動偵測可用 Port + 自動開啟瀏覽器）
 ├── start.bat           # Windows 一鍵啟動腳本（含首次自動 Bootstrap）
 ├── start.sh            # macOS / Linux 一鍵啟動腳本（含首次自動 Bootstrap）
 ├── requirements.txt    # Python 相依套件清單
+├── tests/
+│   └── test_app.py     # pytest 單元與資安防護測試套件
 ├── assets/
 │   └── banner.jpg      # Repo 介紹橫幅圖片
 ├── data/
@@ -117,10 +122,13 @@ fb-friend/
 
 ---
 
-## ℹ️ 說明與注意事項
+## ℹ️ 說明與安全／個資警語
 
 - **互動關聯分（特徵 `16173`）** 代表 Facebook 搜尋與互動關聯模型預測你最可能搜尋／互動對象的權重，並非「誰偷看你個人檔案」的訪客紀錄。
-- 頭像直接引用原始碼中內嵌的公開 CDN 網址（並加上 `referrerpolicy="no-referrer"`）；Facebook CDN 簽章網址經過一段時間後可能會過期，屆時介面會自動切換為文字縮寫頭像。
+- **原始碼敏感參數提醒**：已登入的 Facebook 首頁 HTML 原始碼內含 `fb_dtsg` 等當次工作階段參數。本工具**不會**將原始 HTML 寫入資料庫，但仍強烈建議你在解析完成後**立即刪除本機暫存的 `.html` / `.txt` 檔並清空剪貼簿**，避免經由雲端硬碟或剪貼簿工具意外外洩。
+- **個人自用與個資合規**：本工具僅供個人私下檢視與研究使用，請勿將他人的分析名單、最後活躍時間等個資公開散布或用於商業用途。
+- **頭像載入與真離線模式**：預設會載入原始碼內嵌的 `https://*.fbcdn.net` 頭像（帶 `referrerpolicy="no-referrer"`）；若希望完全零外部連線，請點擊右上角切為 **「真 100% 離線（不載入頭像）」** 模式。
+- **Python 版本建議**：建議使用 **Python 3.11 / 3.12+**（Python 3.9 已於 2025-10 EOL，無法安裝最新修補版 `starlette >= 1.0.1`、`python-multipart >= 0.0.22` 與 `fastapi >= 0.129.0`）。升級 Python 後刪除 `.venv` 再重新執行 `start.bat` / `start.sh` 即可自動取得最新安全相依版本。
 
 ---
 
