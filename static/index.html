@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="claude">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,18 +13,25 @@
         <div class="brand-icon">FB</div>
         <div>
           <h1>FB Friend Offline Analyzer</h1>
-          <p class="subtitle">本地離線解析・SQLite 歷史追蹤・完全不動用 Facebook 登入 Session</p>
+          <p class="subtitle" data-i18n="subtitle">本地離線解析・SQLite 歷史追蹤・完全不動用 Facebook 登入 Session</p>
         </div>
       </div>
       <div class="topbar-right">
+        <div class="lang-switcher" title="Language / 語言">
+          <button class="lang-btn active" data-lang="TW" type="button">TW</button>
+          <button class="lang-btn" data-lang="JP" type="button">JP</button>
+          <button class="lang-btn" data-lang="KR" type="button">KR</button>
+          <button class="lang-btn" data-lang="EN" type="button">EN</button>
+          <button class="lang-btn" data-lang="FR" type="button">FR</button>
+        </div>
         <div class="theme-switcher" title="切換介面主題風格">
-          <button class="theme-btn active" data-theme="tech" type="button">科技藍</button>
-          <button class="theme-btn" data-theme="claude" type="button">Claude 大地</button>
-          <button class="theme-btn" data-theme="pink" type="button">粉紅少女</button>
+          <button class="theme-btn active" data-theme="claude" data-i18n="theme_claude" type="button">大地色</button>
+          <button class="theme-btn" data-theme="tech" data-i18n="theme_tech" type="button">科技藍</button>
+          <button class="theme-btn" data-theme="pink" data-i18n="theme_pink" type="button">粉紅少女</button>
         </div>
         <div class="offline-pill">
           <span class="dot"></span>
-          <span>純離線本機模式</span>
+          <span data-i18n="offline_mode">純離線本機模式</span>
         </div>
       </div>
     </div>
@@ -32,9 +39,9 @@
 
   <nav class="tabs-bar">
     <div class="tabs-inner">
-      <button class="tab-btn active" data-tab="analyze">1. 原始碼分析</button>
-      <button class="tab-btn" data-tab="history">2. 歷史查詢紀錄 <span id="history-badge" class="count-pill">0</span></button>
-      <button class="tab-btn" data-tab="trends">3. 多次歷史趨勢分析</button>
+      <button class="tab-btn active" data-tab="analyze"><span data-i18n="tab_analyze">1. 原始碼分析</span></button>
+      <button class="tab-btn" data-tab="history"><span data-i18n="tab_history">2. 歷史查詢紀錄</span> <span id="history-badge" class="count-pill">0</span></button>
+      <button class="tab-btn" data-tab="trends"><span data-i18n="tab_trends">3. 多次歷史趨勢分析</span></button>
     </div>
   </nav>
 
@@ -45,24 +52,24 @@
         <aside class="analyze-input-pane">
           <div class="card input-card">
             <div class="card-header">
-              <h2>貼上或上傳 Facebook 首頁原始碼</h2>
-              <span class="hint">在電腦版 Facebook 首頁按 <kbd>Ctrl+U</kbd> → <kbd>Ctrl+A</kbd> → <kbd>Ctrl+C</kbd>，貼到下方或存成 .txt/.html 上傳</span>
+              <h2 data-i18n="input_title">貼上或上傳 Facebook 首頁原始碼</h2>
+              <span class="hint" data-i18n="input_hint">在電腦版 Facebook 首頁按 Ctrl+U → Ctrl+A → Ctrl+C，貼到下方或存成 .txt/.html 上傳</span>
             </div>
 
             <div class="input-meta">
-              <label for="analysis-label">此次分析備註（選填）</label>
-              <input type="text" id="analysis-label" placeholder="例如：2026-12-26 晚上首頁紀錄" />
+              <label for="analysis-label" data-i18n="label_note">此次分析備註（選填）</label>
+              <input type="text" id="analysis-label" data-i18n-placeholder="placeholder_note" placeholder="例如：2026-12-26 晚上首頁紀錄" />
             </div>
 
             <div class="input-grid">
               <div class="paste-box">
-                <label for="source-textarea">方式 A：直接貼上 HTML 原始碼</label>
-                <textarea id="source-textarea" rows="5" placeholder="在此按 Ctrl+V 貼上完整的 Facebook 網頁原始碼（支援 5MB+ 超大檔案不卡頓）..."></textarea>
+                <label for="source-textarea" data-i18n="paste_label">方式 A：直接貼上 HTML 原始碼</label>
+                <textarea id="source-textarea" rows="5" data-i18n-placeholder="paste_placeholder" placeholder="在此按 Ctrl+V 貼上完整的 Facebook 網頁原始碼（支援 5MB+ 超大檔案不卡頓）..."></textarea>
                 <div class="paste-footer">
-                  <span id="paste-status" class="muted">尚未貼上內容</span>
+                  <span id="paste-status" class="muted" data-i18n="paste_empty">尚未貼上內容</span>
                   <div class="btn-group">
-                    <button id="btn-clear-paste" class="btn btn-ghost" type="button">清除</button>
-                    <button id="btn-analyze-paste" class="btn btn-primary" type="button">開始解析貼上內容</button>
+                    <button id="btn-clear-paste" class="btn btn-ghost" data-i18n="btn_clear" type="button">清除</button>
+                    <button id="btn-analyze-paste" class="btn btn-primary" data-i18n="btn_analyze_paste" type="button">開始解析貼上內容</button>
                   </div>
                 </div>
               </div>
@@ -70,23 +77,23 @@
               <div class="upload-box" id="drop-zone">
                 <input type="file" id="file-input" accept=".txt,.html,.htm" hidden />
                 <div class="upload-icon">📄</div>
-                <div class="upload-title">方式 B：拖曳或點擊上傳原始碼檔案</div>
-                <div class="upload-sub">支援 <code>.txt</code> / <code>.html</code>，上傳後自動離線解析並存入 SQLite</div>
-                <button id="btn-pick-file" class="btn btn-secondary" type="button">選擇檔案</button>
+                <div class="upload-title" data-i18n="upload_title">方式 B：拖曳或點擊上傳原始碼檔案</div>
+                <div class="upload-sub" data-i18n="upload_sub">支援 .txt / .html，上傳後自動離線解析並存入 SQLite</div>
+                <button id="btn-pick-file" class="btn btn-secondary" data-i18n="btn_pick_file" type="button">選擇檔案</button>
               </div>
             </div>
 
             <div id="analyze-error" class="alert alert-error hidden"></div>
             <div id="analyze-loading" class="loading-bar hidden">
-              <span class="spinner"></span> 正在離線解析原始碼並寫入本地 SQLite 資料庫...
+              <span class="spinner"></span> <span data-i18n="loading_text">正在離線解析原始碼並寫入本地 SQLite 資料庫...</span>
             </div>
           </div>
         </aside>
 
         <div class="analyze-main">
           <div id="analyze-empty" class="card empty-state">
-            <div class="empty-title">尚未載入分析結果</div>
-            <div class="muted">請在輸入區貼上 Facebook 首頁原始碼，或拖曳 <code>.txt</code> / <code>.html</code> 檔案開始離線分析。</div>
+            <div class="empty-title" data-i18n="empty_title">尚未載入分析結果</div>
+            <div class="muted" data-i18n="empty_sub">請在輸入區貼上 Facebook 首頁原始碼，或拖曳 .txt / .html 檔案開始離線分析。</div>
           </div>
 
           <!-- Current analysis result -->
@@ -96,22 +103,22 @@
             <div class="card">
               <div class="toolbar">
                 <div class="filter-pills" data-target="analyze">
-                  <button class="pill active" data-filter="friends">僅朋友</button>
-                  <button class="pill" data-filter="non_friends">僅非朋友</button>
-                  <button class="pill" data-filter="all">全部</button>
+                  <button class="pill active" data-filter="friends" data-i18n="filter_friends">僅朋友</button>
+                  <button class="pill" data-filter="non_friends" data-i18n="filter_non_friends">僅非朋友</button>
+                  <button class="pill" data-filter="all" data-i18n="filter_all">全部</button>
                 </div>
                 <div class="toolbar-right">
-                  <input type="text" id="analyze-search" class="search-input" placeholder="搜尋姓名、ID 或副標..." />
+                  <input type="text" id="analyze-search" class="search-input" data-i18n-placeholder="search_placeholder" placeholder="搜尋姓名、ID 或副標..." />
                   <select id="analyze-sort" class="select-input">
-                    <option value="friends_first:desc">排序：朋友優先 + 互動關聯分高→低</option>
-                    <option value="score:desc">排序：互動關聯分（高→低）</option>
-                    <option value="score:asc">排序：互動關聯分（低→高）</option>
-                    <option value="last_active:desc">排序：最後活躍時間（新→舊）</option>
-                    <option value="last_active:asc">排序：最後活躍時間（舊→新）</option>
-                    <option value="rank:asc">排序：總排名（1→N）</option>
-                    <option value="friend_rank:asc">排序：朋友內排名</option>
-                    <option value="sidebar:asc">排序：右側聯絡人互動順序</option>
-                    <option value="name:asc">排序：姓名 A→Z</option>
+                    <option value="friends_first:desc" data-i18n="sort_friends_first">排序：朋友優先 + 互動關聯分高→低</option>
+                    <option value="score:desc" data-i18n="sort_score_desc">排序：互動關聯分（高→低）</option>
+                    <option value="score:asc" data-i18n="sort_score_asc">排序：互動關聯分（低→高）</option>
+                    <option value="last_active:desc" data-i18n="sort_last_active_desc">排序：最後活躍時間（新→舊）</option>
+                    <option value="last_active:asc" data-i18n="sort_last_active_asc">排序：最後活躍時間（舊→新）</option>
+                    <option value="rank:asc" data-i18n="sort_rank_asc">排序：總排名（1→N）</option>
+                    <option value="friend_rank:asc" data-i18n="sort_friend_rank_asc">排序：朋友內排名</option>
+                    <option value="sidebar:asc" data-i18n="sort_sidebar_asc">排序：右側聯絡人互動順序</option>
+                    <option value="name:asc" data-i18n="sort_name_asc">排序：姓名 A→Z</option>
                   </select>
                 </div>
               </div>
@@ -120,12 +127,12 @@
                 <table class="data-table">
                   <thead>
                     <tr>
-                      <th class="sortable" data-target="analyze" data-sort="rank" style="width:76px;">總排名 <span class="sort-icon">↕</span></th>
-                      <th class="sortable" data-target="analyze" data-sort="name" style="width:260px;">對象 <span class="sort-icon">↕</span></th>
-                      <th style="width:96px;">關係</th>
-                      <th class="sortable" data-target="analyze" data-sort="score" style="width:130px;" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173），數值越高代表系統判定關聯度越高">互動關聯分 <span class="sort-icon">↕</span></th>
-                      <th>互動訊號與備註</th>
-                      <th class="sortable" data-target="analyze" data-sort="last_active" style="width:175px;">最後活躍時間 <span class="sort-icon">↕</span></th>
+                      <th class="sortable" data-target="analyze" data-sort="rank" style="width:82px;"><span data-i18n="th_rank">總排名</span> <span class="sort-icon">↕</span></th>
+                      <th class="sortable" data-target="analyze" data-sort="name" style="width:260px;"><span data-i18n="th_user">對象</span> <span class="sort-icon">↕</span></th>
+                      <th style="width:96px;" data-i18n="th_relation">關係</th>
+                      <th class="sortable" data-target="analyze" data-sort="score" style="width:136px;" data-i18n-title="th_score_tooltip" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173），數值越高代表系統判定關聯度越高"><span data-i18n="th_score">互動關聯分</span> <span class="sort-icon">↕</span></th>
+                      <th data-i18n="th_signals">互動訊號與備註</th>
+                      <th class="sortable" data-target="analyze" data-sort="last_active" style="width:175px;"><span data-i18n="th_last_active">最後活躍時間</span> <span class="sort-icon">↕</span></th>
                     </tr>
                   </thead>
                   <tbody id="analyze-tbody"></tbody>
@@ -134,7 +141,7 @@
 
               <div class="load-more-bar">
                 <span id="analyze-count-info" class="muted"></span>
-                <button id="analyze-load-more" class="btn btn-secondary hidden" type="button">往下顯示更多（+100 筆）</button>
+                <button id="analyze-load-more" class="btn btn-secondary hidden" data-i18n="load_more_default" type="button">往下顯示更多（+100 筆）</button>
               </div>
             </div>
           </div>
@@ -146,8 +153,8 @@
     <section id="tab-history" class="tab-panel">
       <div class="card">
         <div class="card-header">
-          <h2>歷史查詢紀錄（SQLite）</h2>
-          <button id="btn-refresh-history" class="btn btn-ghost" type="button">重新整理</button>
+          <h2 data-i18n="history_title">歷史查詢紀錄（SQLite）</h2>
+          <button id="btn-refresh-history" class="btn btn-ghost" data-i18n="btn_refresh" type="button">重新整理</button>
         </div>
         <div id="history-list" class="history-list"></div>
       </div>
@@ -160,22 +167,22 @@
           </div>
           <div class="toolbar">
             <div class="filter-pills" data-target="history">
-              <button class="pill active" data-filter="friends">僅朋友</button>
-              <button class="pill" data-filter="non_friends">僅非朋友</button>
-              <button class="pill" data-filter="all">全部</button>
+              <button class="pill active" data-filter="friends" data-i18n="filter_friends">僅朋友</button>
+              <button class="pill" data-filter="non_friends" data-i18n="filter_non_friends">僅非朋友</button>
+              <button class="pill" data-filter="all" data-i18n="filter_all">全部</button>
             </div>
             <div class="toolbar-right">
-              <input type="text" id="history-search" class="search-input" placeholder="搜尋姓名、ID 或副標..." />
+              <input type="text" id="history-search" class="search-input" data-i18n-placeholder="search_placeholder" placeholder="搜尋姓名、ID 或副標..." />
               <select id="history-sort" class="select-input">
-                <option value="friends_first:desc">排序：朋友優先 + 互動關聯分高→低</option>
-                <option value="score:desc">排序：互動關聯分（高→低）</option>
-                <option value="score:asc">排序：互動關聯分（低→高）</option>
-                <option value="last_active:desc">排序：最後活躍時間（新→舊）</option>
-                <option value="last_active:asc">排序：最後活躍時間（舊→新）</option>
-                <option value="rank:asc">排序：總排名（1→N）</option>
-                <option value="friend_rank:asc">排序：朋友內排名</option>
-                <option value="sidebar:asc">排序：右側聯絡人互動順序</option>
-                <option value="name:asc">排序：姓名 A→Z</option>
+                <option value="friends_first:desc" data-i18n="sort_friends_first">排序：朋友優先 + 互動關聯分高→低</option>
+                <option value="score:desc" data-i18n="sort_score_desc">排序：互動關聯分（高→低）</option>
+                <option value="score:asc" data-i18n="sort_score_asc">排序：互動關聯分（低→高）</option>
+                <option value="last_active:desc" data-i18n="sort_last_active_desc">排序：最後活躍時間（新→舊）</option>
+                <option value="last_active:asc" data-i18n="sort_last_active_asc">排序：最後活躍時間（舊→新）</option>
+                <option value="rank:asc" data-i18n="sort_rank_asc">排序：總排名（1→N）</option>
+                <option value="friend_rank:asc" data-i18n="sort_friend_rank_asc">排序：朋友內排名</option>
+                <option value="sidebar:asc" data-i18n="sort_sidebar_asc">排序：右側聯絡人互動順序</option>
+                <option value="name:asc" data-i18n="sort_name_asc">排序：姓名 A→Z</option>
               </select>
             </div>
           </div>
@@ -184,12 +191,12 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th class="sortable" data-target="history" data-sort="rank" style="width:76px;">總排名 <span class="sort-icon">↕</span></th>
-                  <th class="sortable" data-target="history" data-sort="name" style="width:260px;">對象 <span class="sort-icon">↕</span></th>
-                  <th style="width:96px;">關係</th>
-                  <th class="sortable" data-target="history" data-sort="score" style="width:130px;" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173），數值越高代表系統判定關聯度越高">互動關聯分 <span class="sort-icon">↕</span></th>
-                  <th>互動訊號與備註</th>
-                  <th class="sortable" data-target="history" data-sort="last_active" style="width:175px;">最後活躍時間 <span class="sort-icon">↕</span></th>
+                  <th class="sortable" data-target="history" data-sort="rank" style="width:82px;"><span data-i18n="th_rank">總排名</span> <span class="sort-icon">↕</span></th>
+                  <th class="sortable" data-target="history" data-sort="name" style="width:260px;"><span data-i18n="th_user">對象</span> <span class="sort-icon">↕</span></th>
+                  <th style="width:96px;" data-i18n="th_relation">關係</th>
+                  <th class="sortable" data-target="history" data-sort="score" style="width:136px;" data-i18n-title="th_score_tooltip" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173），數值越高代表系統判定關聯度越高"><span data-i18n="th_score">互動關聯分</span> <span class="sort-icon">↕</span></th>
+                  <th data-i18n="th_signals">互動訊號與備註</th>
+                  <th class="sortable" data-target="history" data-sort="last_active" style="width:175px;"><span data-i18n="th_last_active">最後活躍時間</span> <span class="sort-icon">↕</span></th>
                 </tr>
               </thead>
               <tbody id="history-tbody"></tbody>
@@ -198,7 +205,7 @@
 
           <div class="load-more-bar">
             <span id="history-count-info" class="muted"></span>
-            <button id="history-load-more" class="btn btn-secondary hidden" type="button">往下顯示更多（+100 筆）</button>
+            <button id="history-load-more" class="btn btn-secondary hidden" data-i18n="load_more_default" type="button">往下顯示更多（+100 筆）</button>
           </div>
         </div>
       </div>
@@ -208,32 +215,33 @@
     <section id="tab-trends" class="tab-panel">
       <div class="card">
         <div class="card-header">
-          <h2>多次歷史紀錄出現次數與排名趨勢</h2>
+          <h2 data-i18n="trends_title">多次歷史紀錄出現次數與排名趨勢</h2>
           <span id="trends-summary" class="hint"></span>
         </div>
 
         <div class="toolbar">
           <div class="filter-pills" data-target="trends">
-            <button class="pill active" data-filter="friends">僅朋友</button>
-            <button class="pill" data-filter="non_friends">僅非朋友</button>
-            <button class="pill" data-filter="all">全部</button>
+            <button class="pill active" data-filter="friends" data-i18n="filter_friends">僅朋友</button>
+            <button class="pill" data-filter="non_friends" data-i18n="filter_non_friends">僅非朋友</button>
+            <button class="pill" data-filter="all" data-i18n="filter_all">全部</button>
           </div>
           <div class="toolbar-right">
-            <input type="text" id="trends-search" class="search-input" placeholder="搜尋姓名或 ID..." />
-            <label class="inline-label">最少出現
+            <input type="text" id="trends-search" class="search-input" data-i18n-placeholder="search_trends_placeholder" placeholder="搜尋姓名或 ID..." />
+            <label class="inline-label">
+              <span data-i18n="min_app_prefix">最少出現</span>
               <input type="number" id="trends-min-app" class="num-input" value="1" min="1" />
-              次
+              <span data-i18n="min_app_suffix">次</span>
             </label>
             <select id="trends-sort" class="select-input">
-              <option value="appearances:desc">出現次數（高→低）</option>
-              <option value="avg_rank:asc">平均排名（高→低）</option>
-              <option value="best_rank:asc">最佳排名（高→低）</option>
-              <option value="latest_rank:asc">最新排名（高→低）</option>
-              <option value="rank_delta:desc">排名上升幅度（大→小）</option>
-              <option value="rank_delta:asc">排名下降幅度（大→小）</option>
-              <option value="avg_score:desc">平均互動關聯分（高→低）</option>
-              <option value="latest_score:desc">最新互動關聯分（高→低）</option>
-              <option value="name:asc">姓名（A→Z）</option>
+              <option value="appearances:desc" data-i18n="tsort_appearances_desc">出現次數（高→低）</option>
+              <option value="avg_rank:asc" data-i18n="tsort_avg_rank_asc">平均排名（高→低）</option>
+              <option value="best_rank:asc" data-i18n="tsort_best_rank_asc">最佳排名（高→低）</option>
+              <option value="latest_rank:asc" data-i18n="tsort_latest_rank_asc">最新排名（高→低）</option>
+              <option value="rank_delta:desc" data-i18n="tsort_delta_desc">排名上升幅度（大→小）</option>
+              <option value="rank_delta:asc" data-i18n="tsort_delta_asc">排名下降幅度（大→小）</option>
+              <option value="avg_score:desc" data-i18n="tsort_avg_score_desc">平均互動關聯分（高→低）</option>
+              <option value="latest_score:desc" data-i18n="tsort_latest_score_desc">最新互動關聯分（高→低）</option>
+              <option value="name:asc" data-i18n="tsort_name_asc">姓名（A→Z）</option>
             </select>
           </div>
         </div>
@@ -243,14 +251,14 @@
             <thead>
               <tr>
                 <th style="width:56px;">#</th>
-                <th style="width:240px;">對象</th>
-                <th style="width:90px;">關係</th>
-                <th style="width:125px;">出現次數 / 比率</th>
-                <th style="width:92px;">平均排名</th>
-                <th style="width:110px;">最佳 / 最差</th>
-                <th style="width:120px;">最新排名 / 變化</th>
-                <th style="width:130px;" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173）">平均 / 最新關聯分</th>
-                <th style="width:90px;">軌跡</th>
+                <th style="width:240px;" data-i18n="th_user">對象</th>
+                <th style="width:90px;" data-i18n="th_relation">關係</th>
+                <th style="width:130px;" data-i18n="th_appearances">出現次數 / 比率</th>
+                <th style="width:96px;" data-i18n="th_avg_rank">平均排名</th>
+                <th style="width:110px;" data-i18n="th_best_worst">最佳 / 最差</th>
+                <th style="width:125px;" data-i18n="th_latest_delta">最新排名 / 變化</th>
+                <th style="width:136px;" data-i18n="th_avg_latest_score" data-i18n-title="th_score_tooltip" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173）">平均 / 最新關聯分</th>
+                <th style="width:90px;" data-i18n="th_trace">軌跡</th>
               </tr>
             </thead>
             <tbody id="trends-tbody"></tbody>
@@ -259,12 +267,13 @@
 
         <div class="load-more-bar">
           <span id="trends-count-info" class="muted"></span>
-          <button id="trends-load-more" class="btn btn-secondary hidden" type="button">往下顯示更多（+100 筆）</button>
+          <button id="trends-load-more" class="btn btn-secondary hidden" data-i18n="load_more_default" type="button">往下顯示更多（+100 筆）</button>
         </div>
       </div>
     </section>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
