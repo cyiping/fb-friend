@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FB Friend Offline Analyzer — 本地離線好友互動分析</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">FB</div>
+        <div>
+          <h1>FB Friend Offline Analyzer</h1>
+          <p class="subtitle">本地離線解析・SQLite 歷史追蹤・完全不動用 Facebook 登入 Session</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="theme-switcher" title="切換介面主題風格">
+          <button class="theme-btn active" data-theme="tech" type="button">科技藍</button>
+          <button class="theme-btn" data-theme="claude" type="button">Claude 大地</button>
+          <button class="theme-btn" data-theme="pink" type="button">粉紅少女</button>
+        </div>
+        <div class="offline-pill">
+          <span class="dot"></span>
+          <span>純離線本機模式</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs-bar">
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="analyze">1. 原始碼分析</button>
+      <button class="tab-btn" data-tab="history">2. 歷史查詢紀錄 <span id="history-badge" class="count-pill">0</span></button>
+      <button class="tab-btn" data-tab="trends">3. 多次歷史趨勢分析</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: ANALYZE -->
+    <section id="tab-analyze" class="tab-panel active">
+      <div class="analyze-layout" id="analyze-layout">
+        <aside class="analyze-input-pane">
+          <div class="card input-card">
+            <div class="card-header">
+              <h2>貼上或上傳 Facebook 首頁原始碼</h2>
+              <span class="hint">在電腦版 Facebook 首頁按 <kbd>Ctrl+U</kbd> → <kbd>Ctrl+A</kbd> → <kbd>Ctrl+C</kbd>，貼到下方或存成 .txt/.html 上傳</span>
+            </div>
+
+            <div class="input-meta">
+              <label for="analysis-label">此次分析備註（選填）</label>
+              <input type="text" id="analysis-label" placeholder="例如：2026-12-26 晚上首頁紀錄" />
+            </div>
+
+            <div class="input-grid">
+              <div class="paste-box">
+                <label for="source-textarea">方式 A：直接貼上 HTML 原始碼</label>
+                <textarea id="source-textarea" rows="5" placeholder="在此按 Ctrl+V 貼上完整的 Facebook 網頁原始碼（支援 5MB+ 超大檔案不卡頓）..."></textarea>
+                <div class="paste-footer">
+                  <span id="paste-status" class="muted">尚未貼上內容</span>
+                  <div class="btn-group">
+                    <button id="btn-clear-paste" class="btn btn-ghost" type="button">清除</button>
+                    <button id="btn-analyze-paste" class="btn btn-primary" type="button">開始解析貼上內容</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="upload-box" id="drop-zone">
+                <input type="file" id="file-input" accept=".txt,.html,.htm" hidden />
+                <div class="upload-icon">📄</div>
+                <div class="upload-title">方式 B：拖曳或點擊上傳原始碼檔案</div>
+                <div class="upload-sub">支援 <code>.txt</code> / <code>.html</code>，上傳後自動離線解析並存入 SQLite</div>
+                <button id="btn-pick-file" class="btn btn-secondary" type="button">選擇檔案</button>
+              </div>
+            </div>
+
+            <div id="analyze-error" class="alert alert-error hidden"></div>
+            <div id="analyze-loading" class="loading-bar hidden">
+              <span class="spinner"></span> 正在離線解析原始碼並寫入本地 SQLite 資料庫...
+            </div>
+          </div>
+        </aside>
+
+        <div class="analyze-main">
+          <div id="analyze-empty" class="card empty-state">
+            <div class="empty-title">尚未載入分析結果</div>
+            <div class="muted">請在輸入區貼上 Facebook 首頁原始碼，或拖曳 <code>.txt</code> / <code>.html</code> 檔案開始離線分析。</div>
+          </div>
+
+          <!-- Current analysis result -->
+          <div id="analyze-result" class="hidden">
+            <div class="stats-grid" id="analyze-stats"></div>
+
+            <div class="card">
+              <div class="toolbar">
+                <div class="filter-pills" data-target="analyze">
+                  <button class="pill active" data-filter="friends">僅朋友</button>
+                  <button class="pill" data-filter="non_friends">僅非朋友</button>
+                  <button class="pill" data-filter="all">全部</button>
+                </div>
+                <div class="toolbar-right">
+                  <input type="text" id="analyze-search" class="search-input" placeholder="搜尋姓名、ID 或副標..." />
+                  <select id="analyze-sort" class="select-input">
+                    <option value="friends_first:desc">排序：朋友優先 + 互動關聯分高→低</option>
+                    <option value="score:desc">排序：互動關聯分（高→低）</option>
+                    <option value="score:asc">排序：互動關聯分（低→高）</option>
+                    <option value="last_active:desc">排序：最後活躍時間（新→舊）</option>
+                    <option value="last_active:asc">排序：最後活躍時間（舊→新）</option>
+                    <option value="rank:asc">排序：總排名（1→N）</option>
+                    <option value="friend_rank:asc">排序：朋友內排名</option>
+                    <option value="sidebar:asc">排序：右側聯絡人互動順序</option>
+                    <option value="name:asc">排序：姓名 A→Z</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th class="sortable" data-target="analyze" data-sort="rank" style="width:76px;">總排名 <span class="sort-icon">↕</span></th>
+                      <th class="sortable" data-target="analyze" data-sort="name" style="width:260px;">對象 <span class="sort-icon">↕</span></th>
+                      <th style="width:96px;">關係</th>
+                      <th class="sortable" data-target="analyze" data-sort="score" style="width:130px;" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173），數值越高代表系統判定關聯度越高">互動關聯分 <span class="sort-icon">↕</span></th>
+                      <th>互動訊號與備註</th>
+                      <th class="sortable" data-target="analyze" data-sort="last_active" style="width:175px;">最後活躍時間 <span class="sort-icon">↕</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="analyze-tbody"></tbody>
+                </table>
+              </div>
+
+              <div class="load-more-bar">
+                <span id="analyze-count-info" class="muted"></span>
+                <button id="analyze-load-more" class="btn btn-secondary hidden" type="button">往下顯示更多（+100 筆）</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HISTORY -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>歷史查詢紀錄（SQLite）</h2>
+          <button id="btn-refresh-history" class="btn btn-ghost" type="button">重新整理</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+
+      <div id="history-detail" class="hidden">
+        <div class="stats-grid" id="history-stats"></div>
+        <div class="card">
+          <div class="card-header">
+            <h2 id="history-detail-title">紀錄明細</h2>
+          </div>
+          <div class="toolbar">
+            <div class="filter-pills" data-target="history">
+              <button class="pill active" data-filter="friends">僅朋友</button>
+              <button class="pill" data-filter="non_friends">僅非朋友</button>
+              <button class="pill" data-filter="all">全部</button>
+            </div>
+            <div class="toolbar-right">
+              <input type="text" id="history-search" class="search-input" placeholder="搜尋姓名、ID 或副標..." />
+              <select id="history-sort" class="select-input">
+                <option value="friends_first:desc">排序：朋友優先 + 互動關聯分高→低</option>
+                <option value="score:desc">排序：互動關聯分（高→低）</option>
+                <option value="score:asc">排序：互動關聯分（低→高）</option>
+                <option value="last_active:desc">排序：最後活躍時間（新→舊）</option>
+                <option value="last_active:asc">排序：最後活躍時間（舊→新）</option>
+                <option value="rank:asc">排序：總排名（1→N）</option>
+                <option value="friend_rank:asc">排序：朋友內排名</option>
+                <option value="sidebar:asc">排序：右側聯絡人互動順序</option>
+                <option value="name:asc">排序：姓名 A→Z</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="sortable" data-target="history" data-sort="rank" style="width:76px;">總排名 <span class="sort-icon">↕</span></th>
+                  <th class="sortable" data-target="history" data-sort="name" style="width:260px;">對象 <span class="sort-icon">↕</span></th>
+                  <th style="width:96px;">關係</th>
+                  <th class="sortable" data-target="history" data-sort="score" style="width:130px;" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173），數值越高代表系統判定關聯度越高">互動關聯分 <span class="sort-icon">↕</span></th>
+                  <th>互動訊號與備註</th>
+                  <th class="sortable" data-target="history" data-sort="last_active" style="width:175px;">最後活躍時間 <span class="sort-icon">↕</span></th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="load-more-bar">
+            <span id="history-count-info" class="muted"></span>
+            <button id="history-load-more" class="btn btn-secondary hidden" type="button">往下顯示更多（+100 筆）</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRENDS -->
+    <section id="tab-trends" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>多次歷史紀錄出現次數與排名趨勢</h2>
+          <span id="trends-summary" class="hint"></span>
+        </div>
+
+        <div class="toolbar">
+          <div class="filter-pills" data-target="trends">
+            <button class="pill active" data-filter="friends">僅朋友</button>
+            <button class="pill" data-filter="non_friends">僅非朋友</button>
+            <button class="pill" data-filter="all">全部</button>
+          </div>
+          <div class="toolbar-right">
+            <input type="text" id="trends-search" class="search-input" placeholder="搜尋姓名或 ID..." />
+            <label class="inline-label">最少出現
+              <input type="number" id="trends-min-app" class="num-input" value="1" min="1" />
+              次
+            </label>
+            <select id="trends-sort" class="select-input">
+              <option value="appearances:desc">出現次數（高→低）</option>
+              <option value="avg_rank:asc">平均排名（高→低）</option>
+              <option value="best_rank:asc">最佳排名（高→低）</option>
+              <option value="latest_rank:asc">最新排名（高→低）</option>
+              <option value="rank_delta:desc">排名上升幅度（大→小）</option>
+              <option value="rank_delta:asc">排名下降幅度（大→小）</option>
+              <option value="avg_score:desc">平均互動關聯分（高→低）</option>
+              <option value="latest_score:desc">最新互動關聯分（高→低）</option>
+              <option value="name:asc">姓名（A→Z）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:56px;">#</th>
+                <th style="width:240px;">對象</th>
+                <th style="width:90px;">關係</th>
+                <th style="width:125px;">出現次數 / 比率</th>
+                <th style="width:92px;">平均排名</th>
+                <th style="width:110px;">最佳 / 最差</th>
+                <th style="width:120px;">最新排名 / 變化</th>
+                <th style="width:130px;" title="Facebook 搜尋與互動關聯模型權重（內部特徵編號 16173）">平均 / 最新關聯分</th>
+                <th style="width:90px;">軌跡</th>
+              </tr>
+            </thead>
+            <tbody id="trends-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="load-more-bar">
+          <span id="trends-count-info" class="muted"></span>
+          <button id="trends-load-more" class="btn btn-secondary hidden" type="button">往下顯示更多（+100 筆）</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
