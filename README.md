@@ -63,21 +63,20 @@
 
 ---
 
-## 🛠️ 快速開始（Windows）
+## 🛠️ 快速開始（首次執行自動 Bootstrap）
 
-### 一鍵啟動（完全獨立執行）
-直接雙擊專案根目錄的 **`start.bat`**（或建立 `run.py` 桌面捷徑）：
-1. 自動使用內建虛擬環境 `.venv` 啟動本機伺服器。
-2. 預設使用 Port `8787`；若連接埠已被佔用，會**自動往後順移**（`8788 → 8789 → ...` 最多檢測 100 個）。
-3. 啟動後 1.5 秒自動開啟預設瀏覽器進入操作介面。
+### Windows 一鍵啟動
+直接雙擊專案根目錄的 **`start.bat`**：
+1. **首次執行自動 Bootstrap**：若偵測不到 `.venv`，會自動建立獨立虛擬環境並安裝 `requirements.txt`（第二次以後直接秒開）。
+2. **自動初始化本地 SQLite**：首次啟動自動建立空白的 `data/fb_friend.db`（此資料庫已加入 `.gitignore`，不會上傳至 Git）。
+3. **自動偵測 Port 並開啟瀏覽器**：預設使用 Port `8787`；若已被佔用會自動順移（`8788 → 8789 → ...` 最多 100 個），並在 1.5 秒後自動開啟預設瀏覽器。
 
-### 手動安裝與啟動
-若首次在新環境部署，請執行：
-```powershell
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
-.\.venv\Scripts\python.exe run.py
+### macOS / Linux 一鍵啟動
+```bash
+chmod +x start.sh
+./start.sh
 ```
+同樣內建自動 Bootstrap（建立 `.venv`、安裝套件、初始化空白 SQLite 並啟動網頁）。
 
 ---
 
@@ -98,7 +97,8 @@ fb-friend/
 ├── fb_parser.py        # 離線 Facebook HTML 原始碼解析引擎
 ├── database.py         # SQLite 資料庫結構、分頁查詢與趨勢彙整
 ├── run.py              # 啟動器（自動偵測可用 Port + 自動開啟瀏覽器）
-├── start.bat           # Windows 一鍵啟動腳本
+├── start.bat           # Windows 一鍵啟動腳本（含首次自動 Bootstrap）
+├── start.sh            # macOS / Linux 一鍵啟動腳本（含首次自動 Bootstrap）
 ├── requirements.txt    # Python 相依套件清單
 ├── assets/
 │   └── banner.jpg      # Repo 介紹橫幅圖片
