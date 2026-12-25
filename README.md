@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="FB Friend Offline Analyzer Banner" width="100%" />
 </p>
 
-<h1 align="center">FB Friend Offline Analyzer</h1>
+<h1 align="center">FB Friend Offline Analyzer v1.0</h1>
 
 <p align="center">
   <strong>純本地離線 Facebook 好友互動與關聯權重分析工具</strong><br/>
@@ -10,34 +10,44 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Version-v1.0-c56343" alt="Version v1.0" />
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python 3.9+" />
   <img src="https://img.shields.io/badge/FastAPI-Local_Web-009688?logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/SQLite-Local_DB-003B57?logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/i18n-TW_%7C_JP_%7C_KR_%7C_EN_%7C_FR-ec4899" alt="i18n 5 Languages" />
   <img src="https://img.shields.io/badge/Privacy-100%25_Offline-10B981" alt="100% Offline" />
+</p>
+
+<p align="center">
+  <a href="#-專案簡介">繁體中文</a> •
+  <a href="#-日本語-japanese">日本語</a> •
+  <a href="#-한국어-korean">한국어</a> •
+  <a href="#-english">English</a> •
+  <a href="#-français-french">Français</a>
 </p>
 
 ---
 
 ## ✨ 專案簡介
 
-**FB Friend Offline Analyzer** 是一個運行在本機端的輕量 Web 工具，透過**純離線解析**你從瀏覽器複製的 Facebook 首頁 HTML 原始碼，自動整理出系統內嵌的互動關聯名單、朋友／非朋友關係、頭像、右側聯絡人順位、近期搜尋紀錄與最後活躍時間，並存入本地 SQLite 資料庫以追蹤長期的排名變化。
+**FB Friend Offline Analyzer (v1.0)** 是一個運行在本機端的輕量 Web 工具，透過**純離線解析**你從瀏覽器複製的 Facebook 首頁 HTML 原始碼，自動整理出系統內嵌的互動關聯名單、朋友／非朋友關係、頭像、右側聯絡人順位、近期搜尋紀錄與最後活躍時間，並存入本地 SQLite 資料庫以追蹤長期的排名變化。
 
 > 🔒 **隱私與安全保證**：本工具**不會**連上 Facebook、**不會**讀取瀏覽器 Cookie 或既有已登入的 Facebook Session，也不會將任何資料上傳到外部伺服器，所有解析與資料庫皆在你的本機完成。
 
 ---
 
-## 🚀 核心功能（Phase 1）
+## 🚀 核心功能（v1.0）
 
 ### 1. 原始碼離線分析（頁籤 1）
 - **雙輸入模式**：支援直接貼上（`Ctrl+V` 處理 5MB+ 超大 HTML 不卡頓）或拖曳／選擇 `.txt` / `.html` 檔案上傳。
-- **右側固定輸入欄 + 固定表頭**：左側分析表格往下捲動時，表頭與右側輸入面板皆維持固定位置。
+- **右側固定輸入欄 + 固定表頭**：左側分析表格往下捲動時，表頭與右側 300px 輸入面板皆維持固定位置。
 - **多維度訊號整合**：
   - `bootstrap_keywords`：擷取搜尋預載名單與內部關聯權重分數（**互動關聯分**，特徵編號 `16173`）。
-  - `direct_nav_result` / `high_confidence_result`：精準區分 **朋友**（`type: "FRIEND"`）與 **非朋友（追蹤中的創作者／公開帳號）**，並自動排除帳號本人。
+  - `direct_nav_result` / `high_confidence_result`：精準區分 **朋友**（`type: "FRIEND"`）與 **非朋友（追蹤中的創作者／公開帳號）**，自動排除帳號本人，並於排名欄優先顯示 `朋友 #N`。
   - `messenger_inbox_tray_contacts`：整合首頁右側聯絡人互動排序與上線狀態（`ACTIVE` / `OFFLINE`）。
   - `AvailableListInitialData`：整合最後活躍時間戳記（`lastActiveTimes`）。
   - `recent_searches`：標註是否出現在近期搜尋紀錄中。
-- **直覺排序與篩選**：支援 `僅朋友 / 僅非朋友 / 全部` 篩選、點擊表頭即可針對「互動關聯分」、「最後活躍時間」、「總排名」、「對象」即時升降冪排序、關鍵字搜尋。
+- **直覺排序與篩選**：預設 `僅朋友`（依序為 `僅朋友`｜`僅非朋友`｜`全部`），支援直接**點擊表頭即時升降冪排序**（互動關聯分、最後活躍時間、總排名、對象）與關鍵字搜尋。
 - **流暢分頁載入**：預設顯示 **150 筆**，底部點擊「往下顯示更多」每次追加 **100 筆**。
 
 ### 2. 歷史查詢紀錄（頁籤 2）
@@ -45,20 +55,18 @@
 - 可隨時回看任意歷史紀錄的完整名單、篩選與排序，支援重新命名備註與刪除紀錄。
 
 ### 3. 多次歷史趨勢分析（頁籤 3）
-- 跨多次歷史紀錄自動彙整每位對象的：
-  - **出現次數**與**出現率（%）**
-  - **平均排名 / 最佳排名 / 最差排名 / 最新排名**
-  - **排名變化幅度（▲ 上升 / ▼ 下降）**
-  - **平均與最新互動關聯分**
-  - **展開歷次排名軌跡**
-- 支援依出現次數、平均排名、最佳排名、最新排名、升／降幅度與關聯分數自由排序。
+- 跨多次歷史紀錄自動彙整每位對象的 **出現次數／出現率（%）**、**平均／最佳／最差／最新排名**、**排名變化幅度（▲／▼）**、**平均與最新互動關聯分**，並可展開歷次排名軌跡。
+
+### 4. 多語系與多主題介面
+- **5 語系即時切換**：右上角提供 **`TW` / `JP` / `KR` / `EN` / `FR`** 一鍵切換，免重整頁面即刻套用全介面並自動記憶偏好。
+- **3 種介面主題**：提供 **大地色（預設）**、**科技藍**、**粉紅少女** 三套主題自由切換。
 
 ---
 
 ## 🛠️ 快速開始（Windows）
 
-### 一鍵啟動（無需任何開發工具）
-直接雙擊專案根目錄的 **`start.bat`**：
+### 一鍵啟動（完全獨立執行）
+直接雙擊專案根目錄的 **`start.bat`**（或建立 `run.py` 桌面捷徑）：
 1. 自動使用內建虛擬環境 `.venv` 啟動本機伺服器。
 2. 預設使用 Port `8787`；若連接埠已被佔用，會**自動往後順移**（`8788 → 8789 → ...` 最多檢測 100 個）。
 3. 啟動後 1.5 秒自動開啟預設瀏覽器進入操作介面。
@@ -85,7 +93,7 @@ python -m venv .venv
 ## 📁 專案結構
 
 ```text
-d:\project\fb-friend\
+fb-friend/
 ├── app.py              # FastAPI 後端 API 與靜態資源服務
 ├── fb_parser.py        # 離線 Facebook HTML 原始碼解析引擎
 ├── database.py         # SQLite 資料庫結構、分頁查詢與趨勢彙整
@@ -95,11 +103,12 @@ d:\project\fb-friend\
 ├── assets/
 │   └── banner.jpg      # Repo 介紹橫幅圖片
 ├── data/
-│   └── fb_friend.db    # 本地 SQLite 資料庫（自動建立）
+│   └── fb_friend.db    # 本地 SQLite 資料庫（自動建立，已加入 .gitignore）
 └── static/
     ├── index.html      # 三頁籤 SPA 介面
-    ├── styles.css      # 深色主題樣式（右側固定面板 + 固定表頭）
-    └── app.js          # 前端互動、大檔貼上優化、排序與分頁邏輯
+    ├── styles.css      # 三套主題樣式（大地色 / 科技藍 / 粉紅少女）與固定表頭
+    ├── i18n.js         # TW / JP / KR / EN / FR 五語系翻譯字典
+    └── app.js          # 前端互動、大檔貼上優化、排序、分頁與多語邏輯
 ```
 
 ---
@@ -108,3 +117,31 @@ d:\project\fb-friend\
 
 - **互動關聯分（特徵 `16173`）** 代表 Facebook 搜尋與互動關聯模型預測你最可能搜尋／互動對象的權重，並非「誰偷看你個人檔案」的訪客紀錄。
 - 頭像直接引用原始碼中內嵌的公開 CDN 網址（並加上 `referrerpolicy="no-referrer"`）；Facebook CDN 簽章網址經過一段時間後可能會過期，屆時介面會自動切換為文字縮寫頭像。
+
+---
+
+## 🌍 Multilingual Overview / 多言語ガイド
+
+### 🇯🇵 日本語 (Japanese)
+**FB Friend Offline Analyzer v1.0** は、Facebook ホーム画面の HTML ソースコードを**完全オフライン**で解析するローカル Web ツールです。ログインセッションや Cookie は一切使用せず、外部サーバーにもデータを送信しません。
+- **主な機能**：HTML ソースの貼り付け／ファイルアップロード解析、友達／友達以外の自動判定、関連スコア・最終アクティブ時間でのクリックソート、150件初期表示＋100件ずつ追加読み込み、ローカル SQLite 履歴保存、複数回の出現回数・順位トレンド分析。
+- **UI カスタマイズ**：5言語即時切替（`TW / JP / KR / EN / FR`）、3テーマ（アース / テックブルー / ピンク）、ポート競合時の自動シフト（`8787 → 8788...`）。
+- **起動方法**：Windows では `start.bat` をダブルクリック、または `.\.venv\Scripts\python.exe run.py` を実行してください。
+
+### 🇰🇷 한국어 (Korean)
+**FB Friend Offline Analyzer v1.0**은 브라우저에서 복사한 Facebook 홈 HTML 소스를 **100% 오프라인**으로 분석하는 로컬 웹 도구입니다. Facebook 로그인 세션이나 쿠키에 접근하지 않으며, 모든 데이터는 로컬 SQLite에만 저장됩니다.
+- **주요 기능**: 대용량 HTML 붙여넣기 및 파일 업로드 지원, 친구/비친구 자동 구분, 연관 점수 및 최근 활동 시간 헤더 클릭 정렬, 기본 150건 표시 + 100건씩 더 보기, SQLite 조회 기록 관리, 다회 분석 출현 빈도 및 순위 변동 추세 분석.
+- **UI 지원**: 5개 언어 실시간 전환(`TW / JP / KR / EN / FR`), 3가지 테마(어스 톤 / 테크 블루 / 핑크), 포트 충돌 시 자동 이동(`8787 → 8788...`).
+- **실행 방법**: Windows에서 `start.bat`을 더블 클릭하거나 `.\.venv\Scripts\python.exe run.py`를 실행하세요.
+
+### 🇺🇸 English
+**FB Friend Offline Analyzer v1.0** is a 100% local, offline web application that parses your saved Facebook home page HTML source—without touching any active Facebook login session, cookies, or external servers.
+- **Key Features**: Paste (5MB+ smooth handling) or drag-and-drop `.txt`/`.html` upload; automatic Friend vs. Non-Friend classification; clickable sticky-header sorting by Affinity Score (`16173`) and Last Active Time; progressive loading (150 items initially, +100 per click); local SQLite history management; multi-run frequency and rank-delta trend analytics.
+- **UI & Convenience**: Instant 5-language switcher (`TW / JP / KR / EN / FR`), 3 built-in themes (Earth default / Tech Blue / Sakura Pink), and automatic port shifting (`8787 → 8788...`) with auto browser launch.
+- **Quick Start**: Double-click `start.bat` on Windows, or run `.\.venv\Scripts\python.exe run.py`.
+
+### 🇫🇷 Français (French)
+**FB Friend Offline Analyzer v1.0** est une application web locale fonctionnant **100 % hors ligne** pour analyser le code source HTML de votre page d'accueil Facebook, sans utiliser votre session Facebook ni envoyer de données vers un serveur externe.
+- **Fonctionnalités clés** : Collage rapide (fichiers 5 Mo+) ou import `.txt`/`.html`, distinction automatique Amis / Non-amis, tri par clic sur les en-têtes figés (Score d'affinité & Dernière activité), affichage progressif (150 entrées par défaut, puis +100), historique local SQLite et analyse des tendances multi-exécutions.
+- **Interface & Confort** : Changement instantané entre 5 langues (`TW / JP / KR / EN / FR`), 3 thèmes (Terre par défaut / Bleu Tech / Rose Sakura) et décalage automatique du port en cas de conflit (`8787 → 8788...`).
+- **Démarrage rapide** : Double-cliquez sur `start.bat` sous Windows, ou exécutez `.\.venv\Scripts\python.exe run.py`.
